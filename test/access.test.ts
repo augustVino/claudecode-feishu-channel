@@ -5,7 +5,6 @@ import {
   approvePairWith,
   buildKnownChatIds,
   type Access,
-  type GateResult,
 } from '../access'
 
 const now = Date.now()

@@ -3,7 +3,7 @@ import { Server } from '@modelcontextprotocol/sdk/server/index.js'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { ListToolsRequestSchema, CallToolRequestSchema } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
-import { getConfig, APPROVED_DIR } from './config.js'
+import { getConfig } from './config.js'
 import { createLarkClient, startFeishuWS, sendTextMessage } from './feishu.js'
 import { gate, assertAllowedChat, checkApprovals } from './access.js'
 
