@@ -14,7 +14,8 @@ export interface PendingEntry {
 }
 
 export interface Access {
-  allowFrom: string[]
+  allowFrom: string[]           // Authorized open_id list
+  knownChats: Record<string, string>  // chatId -> openId mapping for approved chats
   pending: Record<string, PendingEntry>
 }
 
@@ -94,8 +95,10 @@ export function approvePairWith(access: Access, code: string, now: number): { ac
     ? access.allowFrom
     : [...access.allowFrom, entry.openId]
 
+  const knownChats = { ...access.knownChats, [entry.chatId]: entry.openId }
+
   return {
-    access: { allowFrom, pending: nextPending },
+    access: { allowFrom, knownChats, pending: nextPending },
     openId: entry.openId,
     chatId: entry.chatId,
   }
@@ -115,7 +118,7 @@ export function loadAccess(): Access {
   try {
     return JSON.parse(readFileSync(ACCESS_FILE, 'utf8'))
   } catch {
-    return { allowFrom: [], pending: {} }
+    return { allowFrom: [], knownChats: {}, pending: {} }
   }
 }
 
@@ -145,6 +148,9 @@ export function approvePair(code: string): { openId: string; chatId: string } | 
 
 export function assertAllowedChat(chatId: string): void {
   const access = loadAccess()
+  // Check approved chats first (persistent)
+  if (chatId in access.knownChats) return
+  // Then check pending chats
   const knownChatIds = buildKnownChatIds(access)
   if (knownChatIds.has(chatId)) return
   throw new Error(`chat ${chatId} is not allowlisted`)

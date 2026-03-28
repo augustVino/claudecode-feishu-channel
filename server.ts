@@ -132,41 +132,49 @@ await mcp.connect(new StdioServerTransport())
 // ============ Feishu Message Handler ============
 
 startFeishuWS(config.appId, config.appSecret, config.proxy, async (openId, text, chatId) => {
-  lastActiveChatId = chatId
-  const result = gate(openId, chatId)
+  try {
+    lastActiveChatId = chatId
+    const result = gate(openId, chatId)
 
-  if (result.action === 'drop') return
+    if (result.action === 'drop') return
 
-  if (result.action === 'pair') {
-    const prefix = result.isResend ? '(resend) ' : ''
-    await sendTextMessage(
-      larkClient,
-      chatId,
-      `${prefix}Pairing required - run in Claude Code terminal:\n/approve-feishu-pair ${result.code}`,
-    )
-    return
-  }
+    if (result.action === 'pair') {
+      const prefix = result.isResend ? '(resend) ' : ''
+      await sendTextMessage(
+        larkClient,
+        chatId,
+        `${prefix}Pairing required - run in Claude Code terminal:\n/approve-feishu-pair ${result.code}`,
+      )
+      return
+    }
 
-  // Check if this is a permission approval reply
-  const permMatch = PERMISSION_REPLY_RE.exec(text)
-  if (permMatch) {
-    const verdict = permMatch[1].toLowerCase().startsWith('y') ? 'allow' : 'deny'
-    const requestId = permMatch[2].toLowerCase()
+    // Check if this is a permission approval reply
+    const permMatch = PERMISSION_REPLY_RE.exec(text)
+    if (permMatch) {
+      const verdict = permMatch[1].toLowerCase().startsWith('y') ? 'allow' : 'deny'
+      const requestId = permMatch[2].toLowerCase()
 
+      await mcp.notification({
+        method: 'notifications/claude/channel/permission',
+        params: { request_id: requestId, behavior: verdict },
+      })
+
+      pendingPermissions.delete(requestId)
+      await sendTextMessage(larkClient, chatId, `Permission ${verdict}d for ${requestId}`)
+      return
+    }
+
+    // Normal message -> forward to Claude Code
     await mcp.notification({
-      method: 'notifications/claude/channel/permission',
-      params: { request_id: requestId, behavior: verdict },
+      method: 'notifications/claude/channel',
+      params: { content: text, meta: { chat_id: chatId, user_id: openId } },
     })
-
-    await sendTextMessage(larkClient, chatId, `Permission ${verdict}d for ${requestId}`)
-    return
+  } catch (err) {
+    process.stderr.write(`message handler error: ${err}\n`)
+    try {
+      await sendTextMessage(larkClient, chatId, `Internal error processing your message`)
+    } catch { /* give up */ }
   }
-
-  // Normal message -> forward to Claude Code
-  await mcp.notification({
-    method: 'notifications/claude/channel',
-    params: { content: text, meta: { chat_id: chatId, user_id: openId } },
-  })
 })
 
 // ============ Approval Polling ============

@@ -14,7 +14,7 @@ describe('access control', () => {
   describe('pruneExpiredEntries', () => {
     test('removes expired entries', () => {
       const access: Access = {
-        allowFrom: [],
+        allowFrom: [], knownChats: {},
         pending: {
           abc123: {
             openId: 'ou_1', chatId: 'oc_1',
@@ -32,7 +32,7 @@ describe('access control', () => {
 
     test('returns same object shape when no expired entries', () => {
       const access: Access = {
-        allowFrom: ['ou_1'],
+        allowFrom: ['ou_1'], knownChats: {},
         pending: {},
       }
       const result = pruneExpiredEntries(access, now)
@@ -43,13 +43,13 @@ describe('access control', () => {
 
   describe('gateWith', () => {
     test('delivers for authorized user', () => {
-      const access: Access = { allowFrom: ['ou_auth'], pending: {} }
+      const access: Access = { allowFrom: ['ou_auth'], knownChats: {}, pending: {} }
       const result = gateWith(access, 'ou_auth', 'oc_chat', now)
       expect(result.action).toBe('deliver')
     })
 
     test('generates pairing code for unknown user', () => {
-      const access: Access = { allowFrom: [], pending: {} }
+      const access: Access = { allowFrom: [], knownChats: {}, pending: {} }
       const result = gateWith(access, 'ou_new', 'oc_chat', now)
       expect(result.action).toBe('pair')
       if (result.action === 'pair') {
@@ -60,7 +60,7 @@ describe('access control', () => {
 
     test('resends existing pairing code for same user', () => {
       const access: Access = {
-        allowFrom: [],
+        allowFrom: [], knownChats: {},
         pending: {
           abc123: {
             openId: 'ou_new', chatId: 'oc_chat',
@@ -78,7 +78,7 @@ describe('access control', () => {
 
     test('drops after max replies exhausted', () => {
       const access: Access = {
-        allowFrom: [],
+        allowFrom: [], knownChats: {},
         pending: {
           abc123: {
             openId: 'ou_new', chatId: 'oc_chat',
@@ -92,7 +92,7 @@ describe('access control', () => {
 
     test('drops when too many pending codes', () => {
       const access: Access = {
-        allowFrom: [],
+        allowFrom: [], knownChats: {},
         pending: {
           code1: { openId: 'ou_1', chatId: 'oc_1', createdAt: now, expiresAt: now + HOUR, replies: 1 },
           code2: { openId: 'ou_2', chatId: 'oc_2', createdAt: now, expiresAt: now + HOUR, replies: 1 },
@@ -107,7 +107,7 @@ describe('access control', () => {
   describe('approvePairWith', () => {
     test('approves valid code and moves openId to allowFrom', () => {
       const access: Access = {
-        allowFrom: [],
+        allowFrom: [], knownChats: {},
         pending: {
           abc123: {
             openId: 'ou_new', chatId: 'oc_chat',
@@ -124,7 +124,7 @@ describe('access control', () => {
 
     test('rejects expired code', () => {
       const access: Access = {
-        allowFrom: [],
+        allowFrom: [], knownChats: {},
         pending: {
           abc123: {
             openId: 'ou_new', chatId: 'oc_chat',
@@ -137,14 +137,14 @@ describe('access control', () => {
     })
 
     test('rejects unknown code', () => {
-      const access: Access = { allowFrom: [], pending: {} }
+      const access: Access = { allowFrom: [], knownChats: {}, pending: {} }
       const result = approvePairWith(access, 'nonexist', now)
       expect(result).toBeNull()
     })
 
     test('does not duplicate openId in allowFrom', () => {
       const access: Access = {
-        allowFrom: ['ou_new'],
+        allowFrom: ['ou_new'], knownChats: {},
         pending: {
           abc123: {
             openId: 'ou_new', chatId: 'oc_chat',
@@ -160,7 +160,7 @@ describe('access control', () => {
   describe('buildKnownChatIds', () => {
     test('includes chatIds from pending entries', () => {
       const access: Access = {
-        allowFrom: ['ou_1'],
+        allowFrom: ['ou_1'], knownChats: {},
         pending: {
           abc: { openId: 'ou_2', chatId: 'oc_chat2', createdAt: now, expiresAt: now + HOUR, replies: 1 },
         },
@@ -170,7 +170,7 @@ describe('access control', () => {
     })
 
     test('returns empty set for empty access', () => {
-      const access: Access = { allowFrom: [], pending: {} }
+      const access: Access = { allowFrom: [], knownChats: {}, pending: {} }
       const known = buildKnownChatIds(access)
       expect(known.size).toBe(0)
     })
